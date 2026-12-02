@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Turnos</title>
+  <link rel="stylesheet" href="/styles.css?v=28">
+  <script src="/app.js?v=26" defer></script>
+  <script src="/configuracion.js?v=16" defer></script>
+  <script src="/cuentas.js?v=30" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <nav id="historial-vistas" aria-label="Historial de secciones" hidden>
+        <button type="button" class="boton-secundario" id="vista-anterior" disabled>← Atrás</button>
+        <button type="button" class="boton-secundario" id="vista-siguiente" disabled>Adelante →</button>
+      </nav>
+      <p class="eyebrow">Demo local · Día de ejemplo</p>
+      <h1 id="negocio">Turnos</h1>
+      <p id="descripcion-agenda">Las reservas de esta demo se guardan en memoria.</p>
+    </header>
+    <section id="cuentas" hidden aria-labelledby="titulo-cuentas">
+      <h2 id="titulo-cuentas">Tu cuenta</h2>
+      <div class="layout" id="formularios-cuenta">
+        <form id="login" method="post" action="/api/login">
+          <h3>Iniciá sesión</h3>
+          <label>Correo <input name="email" type="email" autocomplete="username" maxlength="254" required></label>
+          <label>Contraseña <input name="clave" type="password" autocomplete="current-password" maxlength="256" required></label>
+          <button>Ingresar</button>
+        </form>
+        <form id="registro" method="post" action="/api/registro">
+          <h3>Creá una cuenta</h3>
+          <label>Nombre <input name="nombre" autocomplete="name" maxlength="120" required></label>
+          <label>Correo <input name="email" type="email" autocomplete="username" maxlength="254" required></label>
+          <div class="campos" id="campos-celular">
+            <label>País
+              <select id="pais-celular">
+                <option value="AR" data-prefijo="+549" selected>Argentina (+54)</option>
+                <option value="BO" data-prefijo="+591">Bolivia (+591)</option>
+                <option value="BR" data-prefijo="+55">Brasil (+55)</option>
+                <option value="CL" data-prefijo="+56">Chile (+56)</option>
+                <option value="ES" data-prefijo="+34">España (+34)</option>
+                <option value="US" data-prefijo="+1">Estados Unidos (+1)</option>
+                <option value="MX" data-prefijo="+52">México (+52)</option>
+                <option value="PY" data-prefijo="+595">Paraguay (+595)</option>
+                <option value="UY" data-prefijo="+598">Uruguay (+598)</option>
+                <option value="">Otro país</option>
+              </select>
+            </label>
+            <label>Celular (opcional)
+              <input id="numero-celular" type="tel" inputmode="tel" autocomplete="tel-national"
+                maxlength="10" pattern="[0-9]{10}" placeholder="11XXXXXXXX" aria-describedby="ayuda-celular">
+            </label>
+          </div>
+          <small id="ayuda-celular">Ingresá los 10 dígitos con código de área, sin el 0 ni el 15.</small>
+          <label>Contraseña <input name="clave" type="password" autocomplete="new-password" minlength="6" maxlength="256" aria-describedby="ayuda-clave" required></label>
+          <small id="ayuda-clave">Mínimo 6 caracteres.</small>
+          <button>Registrarme</button>
+        </form>
+      </div>
+      <div id="sesion-activa" hidden>
+        <p id="nombre-cuenta"></p>
+        <button id="salir" type="button">Cerrar sesión</button>
+      </div>
+      <p id="estado-cuenta" role="status"></p>
+    </section>
+    <nav id="navegacion-personal" hidden aria-label="Vistas de la cuenta">
+      <button type="button" data-grupo="local" aria-controls="navegacion-local" hidden>Configuración del local</button>
+      <button type="button" data-grupo="agenda" aria-controls="navegacion-agenda vista-agenda vista-agenda-general">Agenda profesional</button>
+      <button type="button" data-grupo="turnos" aria-controls="vista-turnos">Pedir turno</button>
+    </nav>
+    <nav id="navegacion-local" class="navegacion-secundaria" hidden aria-label="Configuración del local">
+      <button type="button" data-vista="local" aria-controls="vista-local">Local y horarios</button>
+      <button type="button" data-vista="servicios" aria-controls="vista-servicios">Servicios</button>
+      <button type="button" data-vista="recordatorios" aria-controls="vista-recordatorios">Recordatorios</button>
+      <button type="button" data-vista="personal" aria-controls="personal">Agregar personal</button>
+    </nav>
+    <nav id="navegacion-agenda" class="navegacion-secundaria" hidden aria-label="Agenda profesional">
+      <button type="button" data-vista="agenda-general" aria-controls="vista-agenda-general" hidden>Agenda general</button>
+      <button type="button" data-vista="agenda" aria-controls="vista-agenda">Mi agenda</button>
+      <button type="button" data-vista="configuracion" aria-controls="vista-configuracion">Mis horarios y servicios</button>
+    </nav>
+    <div id="contenido-vistas">
+    <section id="personal" hidden aria-labelledby="titulo-personal">
+      <h2 id="titulo-personal">Personal del negocio</h2>
+      <p id="permisos-personal"></p>
+      <form id="alta-profesional" hidden method="post" action="/api/personal/profesionales">
+        <label>Correo del profesional <input type="email" name="email" maxlength="254" required></label>
+        <button>Habilitar profesional</button>
+      </form>
+      <p id="estado-personal" role="status"></p>
+      <h3>Profesionales activos</h3>
+      <ul id="equipo-activo" class="lista-agenda" role="list"></ul>
+    </section>
+    <section id="vista-local" hidden aria-labelledby="titulo-local">
+      <h2 id="titulo-local">Local y horarios</h2>
+      <form id="configurar-local" hidden>
+        <label>Nombre que aparece en la página <input id="nombre-local" type="text" maxlength="120" required></label>
+        <h3>Horario habitual del local</h3>
+        <p>Se aplica a los profesionales que usan el horario del local. Configurá el lunes y copialo al resto si todos los días son iguales.</p>
+        <button id="copiar-lunes-local" type="button">Copiar lunes a toda la semana</button>
+        <div id="horario-local"></div>
+        <h3>Cierres del local</h3>
+        <p>Bloquean nuevas reservas para todo el personal. Para cerrar un feriado completo, elegí desde las 00:00 de ese día hasta las 00:00 del día siguiente.</p>
+        <div id="cierres-local"></div>
+        <button id="agregar-cierre" type="button">Agregar cierre</button>
+        <button type="submit">Guardar configuración del local</button>
+      </form>
+      <p id="estado-local" role="status"></p>
+    </section>
+    <section id="vista-servicios" hidden aria-labelledby="titulo-servicios">
+      <h2 id="titulo-servicios">Servicios del negocio</h2>
+      <div id="catalogo-admin"></div>
+      <p id="estado-servicios" role="status"></p>
+    </section>
+    <section id="vista-configuracion" hidden aria-labelledby="titulo-configuracion">
+      <h2 id="titulo-configuracion">Mis horarios y servicios</h2>
+      <form id="configurar-profesional" hidden>
+        <h3>Servicios que ofrezco</h3>
+        <p>Elegí qué servicios ofrecés. Si tardás un tiempo distinto al que definió el local, ingresá tu duración. Dejá el campo vacío para usar la duración del negocio.</p>
+        <div id="servicios-profesional"></div>
+        <h3>Bloqueos por fecha</h3>
+        <p>Usalos para vacaciones, feriados o ausencias puntuales. Durante ese período no se pueden reservar turnos nuevos, aunque normalmente trabajes.</p>
+        <div id="bloqueos"></div>
+        <button id="agregar-bloqueo" type="button">Agregar bloqueo</button>
+        <h3>Horarios y descansos semanales</h3>
+        <p id="ayuda-horario-propio">El local tiene un horario predeterminado. Activá un horario propio si algunos días entrás más tarde, salís antes o no trabajás. Por ejemplo, si los miércoles empezás a las 12:00, podés ajustar ese día.</p>
+        <label class="opcion-horario"><input id="horario-propio" type="checkbox" aria-describedby="ayuda-horario-propio"> Usar un horario propio</label>
+        <p id="aviso-horario-local">Estás usando los horarios y descansos del local.</p>
+        <fieldset id="campos-horario-propio" hidden disabled>
+          <legend>Horario propio</legend>
+          <p>Configurá toda tu semana, incluidos los días en que trabajás en el mismo horario que el local. Dejá sin marcar los días que no trabajás.</p>
+          <div id="horario-semanal"></div>
+        </fieldset>
+        <button type="submit">Guardar configuración</button>
+      </form>
+      <p id="estado-configuracion" role="status"></p>
+    </section>
+    <div id="vista-agenda" hidden>
+      <section id="agenda-profesional" hidden aria-labelledby="titulo-agenda-profesional">
+        <div class="cabecera-agenda">
+          <h2 id="titulo-agenda-profesional">Mi agenda profesional</h2>
+          <button id="actualizar-agenda-profesional" type="button">Actualizar agenda</button>
+        </div>
+        <ul id="turnos-profesionales" class="lista-agenda" role="list"></ul>
+        <p id="estado-agenda-profesional" role="status" hidden></p>
+      </section>
+    </div>
+    <section id="vista-agenda-general" hidden aria-labelledby="titulo-agenda-general">
+      <h2 id="titulo-agenda-general">Agenda general</h2>
+      <form id="filtros-agenda-general">
+        <label>Fecha <input id="fecha-agenda-general" type="date" required></label>
+        <label>Profesional <select id="profesional-agenda-general"><option value="">Todos</option></select></label>
+        <button type="submit">Actualizar agenda</button>
+      </form>
+      <p id="estado-agenda-general" role="status" hidden></p>
+      <ul id="turnos-agenda-general" class="lista-agenda" role="list"></ul>
+    </section>
+    <section id="vista-recordatorios" class="panel" hidden>
+      <h2>Recordatorios</h2>
+      <p>Modo de prueba. Los avisos simulados se registran en este panel.</p>
+      <form id="configurar-recordatorios" hidden>
+        <label class="opcion-horario"><input type="checkbox" id="recordatorios-activos"> Activar recordatorios de turnos</label>
+        <label>Anticipación en minutos
+          <input type="number" id="recordatorio-minutos" min="1" max="10080" value="1440" required>
+        </label>
+        <p>1440 minutos equivalen a 24 horas.</p>
+        <button type="submit">Guardar configuración</button>
+        <button type="button" class="boton-secundario" id="actualizar-recordatorios">Actualizar conteos</button>
+        <p id="conteos-recordatorios" aria-live="polite"></p>
+      </form>
+      <p id="estado-recordatorios" role="status"></p>
+    </section>
+
+    <div id="vista-turnos" class="layout">
+      <section id="panel-reserva" aria-labelledby="titulo-reserva">
+        <h2 id="titulo-reserva">Reservá un turno</h2>
+        <p id="requisito-reserva" hidden>Iniciá sesión para reservar un turno.</p>
+        <form id="reserva" hidden>
+          <div id="campo-fecha" hidden>
+            <label>Fecha <input id="fecha-turno" type="date"></label>
+            <button id="fecha-hoy" type="button">Hoy</button>
+          </div>
+          <div class="campos">
+            <label>Servicio <select id="servicio" required></select></label>
+            <label id="selector-profesional">Profesional <select id="profesional" required></select></label>
+          </div>
+          <p id="profesional-unico" hidden></p>
+          <p id="duracion"></p>
+          <label>Horario <select id="horario" aria-describedby="ayuda-reserva" required></select></label>
+          <label id="opcion-recordatorio" class="opcion-horario" hidden><input type="checkbox" id="acepta-recordatorio"> Acepto recibir un recordatorio de este turno (modo de prueba)</label>
+          <label id="opcion-whatsapp" class="opcion-horario" hidden><input type="checkbox" id="acepta-whatsapp">
+            Acepto recibir un recordatorio de este turno por WhatsApp cuando el envío esté disponible
+          </label>
+          <button id="confirmar-reserva" type="submit" aria-describedby="ayuda-reserva" disabled>Confirmar reserva</button>
+          <p id="ayuda-reserva" role="status">Elegí un horario disponible para activar el botón.</p>
+        </form>
+        <p id="estado" role="status"></p>
+      </section>
+      <section aria-labelledby="titulo-agenda">
+        <h2 id="titulo-agenda">Agenda de demostración</h2>
+        <ul id="agenda" class="lista-agenda" role="list"></ul>
+        <details id="reservas-prueba" hidden>
+          <summary>Reservas del catálogo de prueba</summary>
+          <ul id="agenda-prueba" class="lista-agenda" role="list"></ul>
+        </details>
+        <p id="estado-agenda" role="status" hidden></p>
+      </section>
+    </div>
+    </div>
+    <footer id="pie-cuenta"></footer>
+    <dialog id="dialogo-reprogramar" aria-labelledby="titulo-reprogramar">
+      <form id="formulario-reprogramar">
+        <h2 id="titulo-reprogramar">Reprogramar turno</h2>
+        <p id="turno-original"></p>
+        <label>Nueva fecha <input id="fecha-reprogramar" type="date" required></label>
+        <label>Nuevo horario <select id="hora-reprogramar" required></select></label>
+        <p id="estado-reprogramar" role="status"></p>
+        <div class="turno-acciones">
+          <button id="cerrar-reprogramar" class="boton-secundario" type="button">Volver</button>
+          <button id="confirmar-reprogramar" type="submit" disabled>Confirmar cambio</button>
+        </div>
+      </form>
+    </dialog>
+  </main>
+</body>
+</html>

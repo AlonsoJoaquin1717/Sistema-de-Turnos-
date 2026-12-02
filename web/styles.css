@@ -1,0 +1,108 @@
+:root { color-scheme: light; font-family: system-ui, sans-serif; color: #242a27; background: #f2f3ec; }
+* { box-sizing: border-box; }
+main { width: min(70rem, 100% - 2rem); margin: clamp(2rem, 8vw, 6rem) auto; }
+#historial-vistas { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+#historial-vistas button { margin: 0; }
+header { margin-bottom: 2rem; border-bottom: 1px solid #b6bfb3; padding-bottom: 1rem; }
+.eyebrow { color: #355944; font-weight: 700; }
+h1 { font: 500 clamp(2.6rem, 8vw, 5rem)/1.05 Georgia, serif; margin: 0; }
+h2 { font: 500 1.75rem Georgia, serif; margin: 0 0 1.25rem; }
+.layout { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
+section { background: #fff; border: 1px solid #cbd3c8; padding: clamp(1rem, 3vw, 2rem); border-radius: 1rem; min-width: 0; }
+.campos { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+label { display: grid; gap: .45rem; font-weight: 650; min-width: 0; }
+select, input, button { font: inherit; border-radius: .4rem; padding: .65rem; }
+select, input { width: 100%; border: 1px solid #8a9a8d; background: white; }
+button { margin-top: 1rem; border: 0; background: #24543c; color: #fff; cursor: pointer; }
+button:disabled { opacity: .6; cursor: default; }
+ul { padding: 0; list-style: none; margin: 0; }
+.cabecera-agenda { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+.cabecera-agenda h2, .cabecera-agenda button { margin: 0; }
+.cabecera-agenda button { color: #24543c; background: #fff; border: 1px solid #8a9a8d; }
+.lista-agenda { display: grid; gap: .65rem; }
+.turno {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 1rem;
+  row-gap: .65rem;
+  padding: .8rem;
+  border: 1px solid #dce5db;
+  border-radius: .75rem;
+  background: #fcfdf9;
+}
+.turno-horas {
+  display: grid;
+  gap: .15rem;
+  flex: 0 0 5rem;
+  padding: .45rem .55rem;
+  border-radius: .5rem;
+  background: #e7efe4;
+  color: #24543c;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.turno-horas time { font-size: 1.15rem; font-weight: 750; line-height: 1.2; }
+.turno-horas small { font-size: .75rem; }
+.turno-detalle { display: grid; gap: .15rem; flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
+.turno-detalle span, .turno-detalle time { color: #475a4c; font-size: .9rem; }
+.agenda-vacia { padding: 1rem; border: 1px dashed #bccab9; border-radius: .75rem; color: #475a4c; }
+.cancelar-turno { margin: 0 0 0 auto; background: #fff; color: #8b312b; border: 1px solid currentColor; }
+.turno-acciones { display: flex; flex-wrap: wrap; gap: .4rem; margin-left: auto; }
+.turno-acciones button { margin: 0; }
+.boton-secundario { background: #fff; color: #24543c; border: 1px solid #8a9a8d; }
+#dialogo-reprogramar { width: min(30rem, calc(100% - 2rem)); border: 1px solid #cbd3c8; border-radius: 1rem; padding: 1.5rem; }
+#dialogo-reprogramar::backdrop { background: #242a2770; }
+#formulario-reprogramar { display: grid; gap: .85rem; }
+#formulario-reprogramar h2, #formulario-reprogramar p { margin: 0; }
+#estado-reprogramar:empty { display: none; }
+#estado { margin-bottom: 0; }
+[hidden] { display: none !important; }
+#cuentas { margin-bottom: 1rem; }
+#pie-cuenta #cuentas { margin: 1.5rem 0 0; }
+#personal { margin-bottom: 1rem; }
+#navegacion-personal { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; }
+#navegacion-personal button { margin: 0; color: #24543c; background: #fff; border: 1px solid #8a9a8d; }
+#navegacion-personal button[aria-current] { color: #fff; background: #24543c; border-color: #24543c; }
+/* Evita que el documento se achique debajo del submenú al cambiar de vista. */
+#navegacion-personal:not([hidden]) ~ #contenido-vistas { min-block-size: 100vh; overflow-anchor: none; }
+.navegacion-secundaria { display: flex; flex-wrap: wrap; gap: .25rem .7rem; border-bottom: 1px solid #cbd3c8; margin: 0 0 1rem; }
+.navegacion-secundaria button { margin: 0; border-radius: 0; border-bottom: 2px solid transparent; background: transparent; color: #24543c; }
+.navegacion-secundaria button[aria-current] { border-bottom-color: #24543c; font-weight: 700; }
+#agenda-profesional { margin-bottom: 1rem; }
+#reservas-prueba { margin-top: 1rem; }
+#reservas-prueba[open] summary { margin-bottom: .65rem; }
+#filtros-agenda-general { display: flex; flex-wrap: wrap; gap: .65rem; align-items: end; margin-bottom: 1rem; }
+#filtros-agenda-general label { flex: 1 1 10rem; }
+#filtros-agenda-general button { margin: 0; }
+#estado-personal:empty { display: none; }
+#cuentas label + label { margin-top: .7rem; }
+#campos-celular { margin: .7rem 0 .25rem; align-items: end; }
+#campos-celular label + label { margin-top: 0; }
+#ayuda-celular { display: block; margin-bottom: .7rem; }
+#cuentas h3 { margin-top: 0; }
+#estado-cuenta:empty { display: none; }
+#campo-fecha { display: flex; align-items: end; gap: .6rem; margin-bottom: .85rem; }
+#campo-fecha label { flex: 1; }
+#fecha-hoy { margin: 0; color: #24543c; background: #fff; border: 1px solid #8a9a8d; }
+.fila-configuracion { display: flex; flex-wrap: wrap; gap: .65rem 1rem; align-items: end; padding: .65rem 0; border-bottom: 1px solid #dce5db; }
+.dia-semanal { display: grid; grid-template-columns: minmax(7rem, 1.2fr) repeat(2, minmax(6rem, 1fr)) minmax(6rem, .9fr) repeat(2, minmax(6rem, 1fr)); }
+.dia-semanal input:disabled { background: #f2f4f0; color: #6d776f; }
+.servicio-profesional { display: grid; grid-template-columns: minmax(10rem, 1.3fr) minmax(9rem, 1fr) minmax(11rem, 1fr); align-items: center; }
+.duracion-efectiva { color: #24543c; background: #e7efe4; padding: .55rem .7rem; border-radius: .4rem; font-size: .9rem; }
+.fila-configuracion button { margin: 0; }
+.fila-configuracion label:has(input[type="checkbox"]) { display: flex; align-items: center; gap: .45rem; min-height: 2.4rem; }
+.fila-configuracion input[type="checkbox"] { width: auto; accent-color: #24543c; }
+.opcion-horario { display: flex; align-items: center; gap: .45rem; }
+.opcion-horario input { width: auto; accent-color: #24543c; }
+#opcion-recordatorio { margin-top: .75rem; }
+#configurar-recordatorios label + label { margin-top: .75rem; max-width: 16rem; }
+#estado-recordatorios:empty { display: none; }
+#campos-horario-propio { border: 0; padding: 0; margin: 0; min-width: 0; }
+#copiar-lunes-local { margin: 0 0 .65rem; }
+@media (max-width: 48rem) { .layout { grid-template-columns: 1fr; } }
+@media (max-width: 52rem) {
+  .dia-semanal { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dia-semanal > label:nth-child(1), .dia-semanal > label:nth-child(4) { grid-column: 1 / -1; }
+  .servicio-profesional { grid-template-columns: minmax(0, 1fr); }
+}

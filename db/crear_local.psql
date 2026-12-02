@@ -1,0 +1,33 @@
+\set ON_ERROR_STOP on
+\prompt 'Nombre del nuevo local: ' nombre
+\prompt 'Correo de la cuenta nueva para el encargado: ' correo
+
+BEGIN;
+SELECT coalesce((
+    SELECT u.id FROM public.usuarios u
+        WHERE u.id > 0 AND u.local_registro = -1 AND lower(u.email) = lower(:'correo')
+          AND NOT EXISTS (SELECT FROM public.membresias m WHERE m.usuario_id = u.id)
+          AND NOT EXISTS (SELECT FROM public.turnos t WHERE t.cliente_id = u.id)
+        FOR UPDATE
+), 0) AS usuario_local \gset
+SELECT current_database() = 'turnos_dev' AND char_length(btrim(:'nombre')) BETWEEN 1 AND 120
+    AND :usuario_local <> 0 AS datos_validos \gset
+\if :datos_validos
+    INSERT INTO public.negocios (nombre, zona_horaria)
+    VALUES (btrim(:'nombre'), 'America/Argentina/Buenos_Aires') RETURNING id AS local_id \gset
+    WITH cuenta AS (
+        UPDATE public.usuarios SET local_registro = :local_id
+        WHERE id = :usuario_local
+        RETURNING id
+    )
+    INSERT INTO public.membresias (negocio_id, usuario_id, encargado)
+    SELECT :local_id, id, true FROM cuenta;
+    INSERT INTO public.horarios_local (negocio_id, dia_iso, inicio, fin, es_descanso)
+    SELECT :local_id, dia, time '09:00', time '17:00', false FROM generate_series(1, 7) AS dia;
+    SELECT 'http://127.0.0.1:8081/?local=' || (-:local_id)::text AS enlace \gset
+    \echo Enlace del local: :enlace
+\else
+    \echo Usá turnos_dev, un nombre válido y una cuenta nueva del primer local, sin turnos ni permisos.
+    SELECT 1 / 0;
+\endif
+COMMIT;

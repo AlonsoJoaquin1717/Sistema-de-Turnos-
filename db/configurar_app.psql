@@ -1,0 +1,18 @@
+\set ON_ERROR_STOP on
+BEGIN;
+SELECT current_database() = 'turnos_dev' AS base_correcta \gset
+\if :base_correcta
+\else
+    \echo Ejecutá este archivo en la base turnos_dev.
+    SELECT 1 / 0;
+\endif
+SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'turnos_app') AS rol_existe \gset
+\if :rol_existe
+\else
+    CREATE ROLE turnos_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;
+\endif
+\password turnos_app
+GRANT CONNECT ON DATABASE turnos_dev TO turnos_app;
+GRANT USAGE ON SCHEMA public TO turnos_app;
+GRANT SELECT (id) ON TABLE public.negocios TO turnos_app;
+COMMIT;

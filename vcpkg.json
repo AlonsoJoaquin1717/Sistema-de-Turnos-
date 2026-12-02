@@ -1,0 +1,8 @@
+{
+  "name": "sistema-turnos",
+  "version-string": "0.1.0",
+  "dependencies": ["drogon"],
+  "features": {
+    "cuentas": { "description": "Autenticación con Argon2id", "dependencies": ["libsodium"] }
+  }
+}

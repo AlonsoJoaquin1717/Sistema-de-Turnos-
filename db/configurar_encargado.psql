@@ -1,0 +1,16 @@
+\set ON_ERROR_STOP on
+\prompt 'Correo de la cuenta que será encargada en Estudio Horizonte: ' correo
+
+BEGIN;
+SELECT current_database() = 'turnos_dev' AND EXISTS (
+    SELECT FROM public.usuarios WHERE local_registro = -1 AND lower(email) = lower(:'correo') AND id > 0
+) AS cuenta_existente \gset
+\if :cuenta_existente
+    INSERT INTO public.membresias (negocio_id, usuario_id, encargado)
+    SELECT -1, id, true FROM public.usuarios WHERE local_registro = -1 AND lower(email) = lower(:'correo') AND id > 0
+    ON CONFLICT (negocio_id, usuario_id) DO UPDATE SET encargado = true;
+\else
+    \echo Registrá primero esa cuenta en la base turnos_dev.
+    SELECT 1 / 0;
+\endif
+COMMIT;
