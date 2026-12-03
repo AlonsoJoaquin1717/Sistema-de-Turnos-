@@ -58,7 +58,6 @@ HttpResponsePtr sesionJson(const Sesion* sesion) {
     if (sesion) {
         body["usuario"]["id"] = sesion->cuenta.id;
         body["usuario"]["nombre"] = sesion->cuenta.nombre;
-        body["usuario"]["tiene_celular"] = sesion->cuenta.tieneCelular;
         body["csrf"] = sesion->csrf;
     }
     auto resp = HttpResponse::newHttpJsonResponse(body);
@@ -115,20 +114,12 @@ public:
             || !leerCampo(*json, "clave", clave, 6, 256))
             return respuesta(k400BadRequest, "Ingresá nombre, correo y una contraseña de al menos 6 caracteres.");
 
-        std::string celular;
-        const Json::Value& datos = *json;
-        if (datos.isMember("celular") &&
-            (!leerCampo(datos, "celular", celular, 0, 16)
-                || (!celular.empty() && (celular.size() < 9 || celular.front() != '+'
-                    || celular[1] == '0' || celular.find_first_not_of("0123456789", 1) != std::string::npos))))
-            return respuesta(k400BadRequest, "Ingresá el celular con +, código de país y número, sin espacios.");
-
         char hash[crypto_pwhash_STRBYTES];
         if (crypto_pwhash_str_alg(hash, clave.data(), clave.size(),
                 crypto_pwhash_OPSLIMIT_INTERACTIVE, crypto_pwhash_MEMLIMIT_INTERACTIVE,
                 crypto_pwhash_ALG_ARGON2ID13) != 0)
             return respuesta(k503ServiceUnavailable, "No se pudo registrar la cuenta.");
-        switch (registrarCuenta(negocio, email, nombre, hash, celular)) {
+        switch (registrarCuenta(negocio, email, nombre, hash)) {
             case EstadoCuenta::ok:
                 return respuesta(k201Created);
             case EstadoCuenta::duplicada:

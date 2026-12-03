@@ -3,6 +3,7 @@
 #include "postgres.h"
 
 #include <drogon/drogon.h>
+#include <algorithm>
 #include <array>
 #include <set>
 
@@ -169,7 +170,29 @@ void registrarRutasConfiguracion(const AutorizarCuenta& autorizar, const std::st
             cb(error(k400BadRequest, "Ingresá una anticipación de entre 1 y 10080 minutos."));
             return;
         }
-        const auto cambio = guardarRecordatorios(negocio, usuario, (*datos)["activo"].asBool(), (*datos)["minutos"].asInt());
+        std::string asunto, cuerpo;
+        if (datos->isMember("asunto") || datos->isMember("cuerpo")) {
+            const Json::Value& contenido = *datos;
+            if (!contenido["asunto"].isString() || !contenido["cuerpo"].isString()) {
+                cb(error(k400BadRequest, "Completá el asunto y el mensaje del correo."));
+                return;
+            }
+            asunto = contenido["asunto"].asString();
+            cuerpo = contenido["cuerpo"].asString();
+            const auto longitud = [](const std::string& texto) {
+                return std::count_if(texto.begin(), texto.end(),
+                    [](unsigned char c) { return (c & 0xc0) != 0x80; });
+            };
+            if (asunto.find_first_not_of(" \t") == std::string::npos || longitud(asunto) > 120
+                || asunto.find_first_of("\r\n") != std::string::npos || asunto.find('\0') != std::string::npos
+                || cuerpo.find_first_not_of(" \t\r\n") == std::string::npos || longitud(cuerpo) > 2000
+                || cuerpo.find('\0') != std::string::npos) {
+                cb(error(k400BadRequest, "Ingresá un asunto de hasta 120 caracteres y un mensaje de hasta 2000."));
+                return;
+            }
+        }
+        const auto cambio = guardarRecordatorios(negocio, usuario, (*datos)["activo"].asBool(),
+            (*datos)["minutos"].asInt(), asunto, cuerpo);
         if (!cambio) { cb(error(k503ServiceUnavailable, "No se pudieron guardar los recordatorios.")); return; }
         if (*cambio != "t") { cb(error(k403Forbidden, "Solo el encargado puede configurar los recordatorios.")); return; }
         cb(respuesta(k200OK, Json::Value(Json::objectValue)));

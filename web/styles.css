@@ -77,10 +77,6 @@ ul { padding: 0; list-style: none; margin: 0; }
 #filtros-agenda-general button { margin: 0; }
 #estado-personal:empty { display: none; }
 #cuentas label + label { margin-top: .7rem; }
-#campos-celular { margin: .7rem 0 .25rem; align-items: end; }
-#campos-celular label + label { margin-top: 0; }
-#ayuda-celular { display: block; margin-bottom: .7rem; }
-#cuentas h3 { margin-top: 0; }
 #estado-cuenta:empty { display: none; }
 #campo-fecha { display: flex; align-items: end; gap: .6rem; margin-bottom: .85rem; }
 #campo-fecha label { flex: 1; }
@@ -96,7 +92,12 @@ ul { padding: 0; list-style: none; margin: 0; }
 .opcion-horario { display: flex; align-items: center; gap: .45rem; }
 .opcion-horario input { width: auto; accent-color: #24543c; }
 #opcion-recordatorio { margin-top: .75rem; }
-#configurar-recordatorios label + label { margin-top: .75rem; max-width: 16rem; }
+#configurar-recordatorios > label + label { margin-top: .75rem; max-width: 16rem; }
+.plantilla-correo { margin: 1rem 0 0; border: 1px solid #cbd3c8; border-radius: .6rem; min-width: 0; }
+.plantilla-correo label + label, .plantilla-correo details { margin-top: .75rem; }
+.plantilla-correo textarea { width: 100%; resize: vertical; font: inherit; padding: .65rem; border-radius: .4rem; border: 1px solid #8a9a8d; }
+.plantilla-correo details > strong { display: block; margin-top: .5rem; }
+#correo-vista-cuerpo { white-space: pre-wrap; overflow-wrap: anywhere; }
 #estado-recordatorios:empty { display: none; }
 #campos-horario-propio { border: 0; padding: 0; margin: 0; min-width: 0; }
 #copiar-lunes-local { margin: 0 0 .65rem; }

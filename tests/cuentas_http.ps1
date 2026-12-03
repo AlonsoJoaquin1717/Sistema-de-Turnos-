@@ -629,11 +629,20 @@ try {
         $rutaAvisos = '/api/recordatorios'
         $inicial = Peticion $rutaAvisos 200
         if ($inicial.activo -or $inicial.minutos -ne 1440) { throw 'Configuracion inicial incorrecta.' }
-        $ajuste = @{activo = $true; minutos = 1}
+        if ($inicial.asunto -ne 'Recordatorio de turno en {local}' -or $inicial.cuerpo -notlike '*{fecha}*{hora}*') {
+            throw 'Falta el borrador inicial del correo.'
+        }
+        $ajuste = @{activo = $true; minutos = 1; asunto = 'Tu cita en {local}'; cuerpo = 'Te esperamos el {fecha} a las {hora}.'}
+        $null = Peticion $rutaAvisos 400 @{activo = $true; minutos = 1; asunto = "texto`nsegunda linea"; cuerpo = 'Mensaje'} $sesion.csrf
         $null = Peticion $rutaAvisos 403 $ajuste
         $null = Peticion $rutaAvisos 400 @{activo = $true; minutos = 0} $sesion.csrf
         $null = Peticion $rutaAvisos 200 $ajuste $sesion.csrf
-        if ((Peticion "/api/recordatorios?$contexto" 200).activo) { throw 'Se activo el otro local.' }
+        $plantillaGuardada = Peticion $rutaAvisos 200
+        $plantillaOtroLocal = Peticion "/api/recordatorios?$contexto" 200
+        if ($plantillaGuardada.asunto -ne $ajuste.asunto -or $plantillaGuardada.cuerpo -ne $ajuste.cuerpo -or
+            $plantillaOtroLocal.activo -or $plantillaOtroLocal.asunto -ne $inicial.asunto) {
+            throw 'La plantilla no se guardo por local.'
+        }
         $sesionCliente = Peticion '/api/login' 200 $terceraCuenta
         $null = Peticion $rutaAvisos 403
         $null = Peticion $rutaAvisos 403 $ajuste $sesionCliente.csrf
@@ -642,61 +651,61 @@ try {
             fecha = $fechaLocalTexto; acepta_recordatorio = 'si'}
         $null = Peticion '/api/turnos' 400 $reservaAviso $sesionCliente.csrf
         $reservaAviso.acepta_recordatorio = $false
-        $reservaAviso.acepta_whatsapp = $true
+        $reservaAviso.acepta_email = 'si'
         $null = Peticion '/api/turnos' 400 $reservaAviso $sesionCliente.csrf
-        $cuentaCelular = @{email = "celular-$([Guid]::NewGuid().ToString('N'))@example.invalid"
-            nombre = 'Cliente con celular'; clave = [Guid]::NewGuid().ToString('N'); celular = '123'}
-        $null = Peticion '/api/registro' 400 $cuentaCelular
-        $cuentaCelular.celular = '+12025550123'
-        $null = Peticion '/api/registro' 201 $cuentaCelular
-        $sesionCelular = Peticion '/api/login' 200 $cuentaCelular
-        if (!$sesionCelular.usuario.tiene_celular -or $sesionCelular.usuario.PSObject.Properties['celular']) {
-            throw 'La sesion debe indicar si hay celular sin exponer el numero.'
-        }
-        $reservaAviso.acepta_whatsapp = 'si'
-        $null = Peticion '/api/turnos' 400 $reservaAviso $sesionCelular.csrf
-        $reservaAviso.acepta_whatsapp = $true
-        $fechaWhatsApp = $fechaLocalPrueba.AddDays(-7).ToString('yyyy-MM-dd')
-        $reservaAviso.fecha = $fechaWhatsApp
-        $turnoWhatsApp = Peticion '/api/turnos' 201 $reservaAviso $sesionCelular.csrf
-        $datosWhatsApp = & $PsqlPrueba -X -w -At -v ON_ERROR_STOP=1 -h 127.0.0.1 -U prueba_admin -d turnos_dev -c (
-            "SELECT u.celular, t.acepta_whatsapp, t.acepta_recordatorio FROM public.turnos t JOIN public.usuarios u ON u.id = t.cliente_id WHERE t.id = $($turnoWhatsApp.id);")
-        if ($LASTEXITCODE -ne 0 -or $datosWhatsApp -ne '+12025550123|t|f') {
-            throw 'El celular o el consentimiento independiente de WhatsApp no se guardaron.'
-        }
-        function ConsultarWhatsApp($sql) {
+        $fechaCorreo = $fechaLocalPrueba.AddDays(-7).ToString('yyyy-MM-dd')
+        $reservaAviso.fecha = $fechaCorreo
+        function ConsultarCorreo($sql) {
             $resultado = & $PsqlPrueba -X -w -Atq -v ON_ERROR_STOP=1 -h 127.0.0.1 -U prueba_admin -d turnos_dev -c $sql
-            if ($LASTEXITCODE -ne 0) { throw 'Fallo la consulta de prueba de WhatsApp.' }
+            if ($LASTEXITCODE -ne 0) { throw 'Fallo la consulta de prueba de correo.' }
             return $resultado
         }
-        $null = ConsultarWhatsApp 'UPDATE public.negocios SET recordatorio_minutos = 10080 WHERE id = -1;'
-        $tomarWhatsApp = "public.reservar_envio_whatsapp(-1, '+12025550123')"
-        if ((ConsultarWhatsApp "SELECT count(*) FROM public.reservar_envio_whatsapp(-1, '+12025550124');") -ne '0' -or
-            (ConsultarWhatsApp "SELECT count(*) FROM public.reservar_envio_whatsapp(-98765, '+12025550123');") -ne '0') {
+        $tomarCorreo = "public.reservar_envio_correo(-1, '$($terceraCuenta.email)')"
+        $reservaAviso.acepta_email = $false
+        $reservaAviso.acepta_recordatorio = $true
+        $turnoSoloSimulado = Peticion '/api/turnos' 201 $reservaAviso $sesionCliente.csrf
+        $ajustarPlazo = 'UPDATE public.negocios SET recordatorio_minutos = {0} WHERE id = -1;'
+        $null = ConsultarCorreo ($ajustarPlazo -f 10080)
+        if ((ConsultarCorreo "SELECT count(*) FROM $tomarCorreo;") -ne '0') {
+            throw 'Se eligio un turno que solo acepto la simulacion.'
+        }
+        $null = Peticion '/api/mis-turnos/cancelar' 200 @{id = $turnoSoloSimulado.id} $sesionCliente.csrf
+        $reservaAviso.acepta_recordatorio = $false
+        $reservaAviso.acepta_email = $true
+        $null = ConsultarCorreo ($ajustarPlazo -f 1)
+        $turnoCorreo = Peticion '/api/turnos' 201 $reservaAviso $sesionCliente.csrf
+        $null = ConsultarCorreo ($ajustarPlazo -f 10080)
+        if ((ConsultarCorreo "SELECT count(*) FROM public.reservar_envio_correo(-1, 'otro@example.invalid');") -ne '0' -or
+            (ConsultarCorreo "SELECT count(*) FROM public.reservar_envio_correo(-98765, '');") -ne '0') {
             throw 'El intento no se limito al local y destinatario configurados.'
         }
-        $avisoOriginal = [string](ConsultarWhatsApp "SELECT envio_id, hora FROM $tomarWhatsApp;")
-        if ($avisoOriginal -notmatch '^([0-9]+)\|16:15$') { throw 'No se reservo el aviso original con su hora local.' }
-        $idAviso = ($avisoOriginal -split '\|')[0]
-        if ((ConsultarWhatsApp "SELECT count(*) FROM $tomarWhatsApp;") -ne '0' -or
-            (ConsultarWhatsApp "SELECT public.finalizar_envio_whatsapp($idAviso, 'aceptado', 'wamid.simulado');") -ne 't' -or
-            (ConsultarWhatsApp "SELECT public.finalizar_envio_whatsapp($idAviso, 'aceptado', 'wamid.simulado');") -ne 'f') {
-            throw 'El intento de WhatsApp se duplico.'
+        $avisoOriginal = [string](ConsultarCorreo "SELECT envio_id, hora, destinatario, asunto, cuerpo FROM $tomarCorreo;")
+        if ($avisoOriginal -notmatch '^([0-9]+)\|16:15\|([^|]+)\|([^|]+)\|(.+)$' -or $Matches[2] -ne $terceraCuenta.email -or
+            $Matches[3] -ne $ajuste.asunto -or $Matches[4] -ne $ajuste.cuerpo) {
+            throw 'Faltan el horario local o el correo de la cuenta en el aviso.'
         }
-        $null = Peticion $reprogramar 200 @{id = $turnoWhatsApp.id; fecha = $fechaWhatsApp; inicio = 1020} $sesionCelular.csrf
-        $horaNueva = ConsultarWhatsApp "BEGIN; SELECT hora FROM $tomarWhatsApp; ROLLBACK;"
+        $idAviso = $Matches[1]
+        if ((ConsultarCorreo "SELECT count(*) FROM $tomarCorreo;") -ne '0' -or
+            (ConsultarCorreo "SELECT public.finalizar_envio_correo($idAviso, 'aceptado', 'id-simulado');") -ne 't' -or
+            (ConsultarCorreo "SELECT public.finalizar_envio_correo($idAviso, 'aceptado', 'id-simulado');") -ne 'f') {
+            throw 'El intento de correo se duplico.'
+        }
+        $null = ConsultarCorreo ($ajustarPlazo -f 1)
+        $null = Peticion $reprogramar 200 @{id = $turnoCorreo.id; fecha = $fechaCorreo; inicio = 1020} $sesionCliente.csrf
+        $null = ConsultarCorreo ($ajustarPlazo -f 10080)
+        $horaNueva = ConsultarCorreo "BEGIN; SELECT hora FROM $tomarCorreo; ROLLBACK;"
         if ($horaNueva -ne '17:00') { throw 'El nuevo horario no actualizo la hora del aviso.' }
-        $null = Peticion '/api/mis-turnos/cancelar' 200 @{id = $turnoWhatsApp.id} $sesionCelular.csrf
-        if ((ConsultarWhatsApp "SELECT count(*) FROM $tomarWhatsApp;") -ne '0') {
+        $null = Peticion '/api/mis-turnos/cancelar' 200 @{id = $turnoCorreo.id} $sesionCliente.csrf
+        if ((ConsultarCorreo "SELECT count(*) FROM $tomarCorreo;") -ne '0') {
             throw 'Se eligio un aviso cancelado.'
         }
-        $null = ConsultarWhatsApp 'UPDATE public.negocios SET recordatorio_minutos = 1 WHERE id = -1;'
-        Write-Output 'WhatsApp: local, destinatario, idempotencia, hora local, reprogramacion y cancelacion verificados.'
+        $null = ConsultarCorreo ($ajustarPlazo -f 1)
+        $sesion = Peticion '/api/login' 200 $cuenta
+        if ((Peticion $rutaAvisos 200).correos_aceptados -ne 1) { throw 'Falta el correo aceptado en el panel.' }
         $sesionCliente = Peticion '/api/login' 200 $terceraCuenta
-        if ($sesionCliente.usuario.tiene_celular) { throw 'La cuenta sin celular figura con celular.' }
         $reservaAviso.fecha = $fechaLocalTexto
-        $reservaAviso.Remove('acepta_whatsapp')
-        Write-Output 'Celular opcional y consentimiento por turno para WhatsApp verificados.'
+        $reservaAviso.Remove('acepta_email')
+        Write-Output 'Correo: consentimiento, destinatario, local, idempotencia, reprogramacion y cancelacion verificados.'
 
         $sinAviso = Peticion '/api/turnos' 201 $reservaAviso $sesionCliente.csrf
         $sinConsentimiento = & $PsqlPrueba -X -w -At -v ON_ERROR_STOP=1 -h 127.0.0.1 -U prueba_admin -d turnos_dev -c (

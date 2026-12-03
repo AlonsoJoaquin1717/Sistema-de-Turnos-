@@ -1,6 +1,6 @@
 #include "postgres.h"
 #include "recordatorios.h"
-#include "whatsapp.h"
+#include "correo.h"
 
 #include <libpq-fe.h>
 #include <memory>
@@ -54,8 +54,12 @@ bool verificarPostgres() {
     if (!conexion)
         return false;
     const Resultado resultado(PQexec(conexion.get(),
-        "SELECT id, email, nombre, password_hash, local_registro, celular FROM public.usuarios LIMIT 0"), PQclear);
+        "SELECT id, email, nombre, password_hash, local_registro FROM public.usuarios LIMIT 0"), PQclear);
     if (!resultado || PQresultStatus(resultado.get()) != PGRES_TUPLES_OK)
+        return false;
+    const Resultado correo(PQexec(conexion.get(),
+        "SELECT to_regprocedure('public.guardar_plantilla_recordatorios(bigint,bigint,boolean,integer,text,text)') IS NOT NULL"), PQclear);
+    if (!correo || PQresultStatus(correo.get()) != PGRES_TUPLES_OK || *PQgetvalue(correo.get(), 0, 0) != 't')
         return false;
     const Resultado catalogo(PQexec(conexion.get(),
         "SELECT id FROM public.negocios WHERE id = -1"), PQclear);
@@ -70,15 +74,15 @@ bool verificarPostgres() {
 }
 
 EstadoCuenta registrarCuenta(int negocio, const std::string& email, const std::string& nombre,
-    const std::string& hash, const std::string& celular) {
+    const std::string& hash) {
     auto conexion = conectar();
     if (!conexion)
         return EstadoCuenta::error;
     const auto local = std::to_string(-negocio);
-    const char* datos[] = {email.c_str(), nombre.c_str(), hash.c_str(), local.c_str(), celular.empty() ? nullptr : celular.c_str()};
+    const char* datos[] = {email.c_str(), nombre.c_str(), hash.c_str(), local.c_str()};
     const Resultado resultado(PQexecParams(conexion.get(),
-        "INSERT INTO public.usuarios (email, nombre, password_hash, local_registro, celular) VALUES ($1, $2, $3, $4, $5)",
-        5, nullptr, datos, nullptr, nullptr, 0), PQclear);
+        "INSERT INTO public.usuarios (email, nombre, password_hash, local_registro) VALUES ($1, $2, $3, $4)",
+        4, nullptr, datos, nullptr, nullptr, 0), PQclear);
     if (!resultado)
         return EstadoCuenta::error;
     if (PQresultStatus(resultado.get()) == PGRES_COMMAND_OK)
@@ -95,7 +99,7 @@ EstadoCuenta autenticarCuenta(int negocio, const std::string& email, const std::
     const auto local = std::to_string(-negocio);
     const char* datos[] = {email.c_str(), local.c_str()};
     const Resultado resultado(PQexecParams(conexion.get(),
-        "SELECT id, nombre, password_hash, celular IS NOT NULL FROM public.usuarios"
+        "SELECT id, nombre, password_hash FROM public.usuarios"
         " WHERE id > 0 AND local_registro = $2 AND lower(email) = lower($1)",
         2, nullptr, datos, nullptr, nullptr, 0), PQclear);
     if (!resultado || PQresultStatus(resultado.get()) != PGRES_TUPLES_OK)
@@ -103,8 +107,7 @@ EstadoCuenta autenticarCuenta(int negocio, const std::string& email, const std::
     if (PQntuples(resultado.get()) == 0 || crypto_pwhash_str_verify(
             PQgetvalue(resultado.get(), 0, 2), clave.data(), clave.size()) != 0)
         return EstadoCuenta::credencialesInvalidas;
-    cuenta = {PQgetvalue(resultado.get(), 0, 0), PQgetvalue(resultado.get(), 0, 1),
-        *PQgetvalue(resultado.get(), 0, 3) == 't'};
+    cuenta = {PQgetvalue(resultado.get(), 0, 0), PQgetvalue(resultado.get(), 0, 1)};
     return EstadoCuenta::ok;
 }
 
@@ -183,7 +186,7 @@ std::optional<std::vector<Turno>> consultarAgendaGeneral(int negocio, const std:
     return consultarTurnos(negocio, {}, true, fecha);
 }
 
-ResultadoReserva guardarReserva(Turno turno, const std::string& cliente, const std::string& fecha, bool aceptaRecordatorio, bool aceptaWhatsApp) {
+ResultadoReserva guardarReserva(Turno turno, const std::string& cliente, const std::string& fecha, bool aceptaRecordatorio, bool aceptaCorreo) {
     auto conexion = conectar();
     if (!conexion)
         return {EstadoReserva::error};
@@ -192,7 +195,7 @@ ResultadoReserva guardarReserva(Turno turno, const std::string& cliente, const s
     const auto servicio = std::to_string(-static_cast<std::int64_t>(turno.servicio));
     const auto inicio = std::to_string(turno.horario.inicio);
     const char* datos[] = {negocio.c_str(), profesional.c_str(), servicio.c_str(), cliente.c_str(),
-        fecha.c_str(), inicio.c_str(), aceptaRecordatorio ? "true" : "false", aceptaWhatsApp ? "true" : "false"};
+        fecha.c_str(), inicio.c_str(), aceptaRecordatorio ? "true" : "false", aceptaCorreo ? "true" : "false"};
     if (!iniciarTransaccionHorario(conexion, negocio.c_str()))
         return {EstadoReserva::error};
     const char* titular[] = {negocio.c_str(), profesional.c_str(), cliente.c_str()};
@@ -203,18 +206,8 @@ ResultadoReserva guardarReserva(Turno turno, const std::string& cliente, const s
         return {EstadoReserva::error};
     if (PQntuples(propio.get()))
         return {EstadoReserva::sinPermiso};
-    if (aceptaWhatsApp) {
-        const char* cuenta[] = {cliente.c_str(), negocio.c_str()};
-        const Resultado celular(PQexecParams(conexion.get(),
-            "SELECT celular IS NOT NULL FROM public.usuarios WHERE id = $1 AND local_registro = $2",
-            2, nullptr, cuenta, nullptr, nullptr, 0), PQclear);
-        if (!celular || PQresultStatus(celular.get()) != PGRES_TUPLES_OK || PQntuples(celular.get()) != 1)
-            return {EstadoReserva::error};
-        if (*PQgetvalue(celular.get(), 0, 0) != 't')
-            return {EstadoReserva::sinCelular};
-    }
     const Resultado resultado(PQexecParams(conexion.get(),
-        "INSERT INTO public.turnos (negocio_id, profesional_id, servicio_id, cliente_id, inicio, fin, acepta_recordatorio, acepta_whatsapp)"
+        "INSERT INTO public.turnos (negocio_id, profesional_id, servicio_id, cliente_id, inicio, fin, acepta_recordatorio, acepta_email)"
         " SELECT $1::bigint, $2::bigint, $3::bigint, $4::bigint, lower(r), upper(r), $7::boolean, $8::boolean"
         " FROM public.horario_reservable($1, $2, $3, $5::date, $6::int) AS r WHERE r IS NOT NULL"
         " RETURNING id, (extract(epoch FROM fin - inicio) / 60)::int",
@@ -476,14 +469,15 @@ std::optional<std::string> consultarTexto(const char* sql, const std::vector<con
 
 std::optional<std::string> consultarRecordatorios(int negocio, const std::string& usuario) {
     const auto n = std::to_string(-negocio);
-    return consultarTexto("SELECT public.configuracion_recordatorios($1, $2)", {n.c_str(), usuario.c_str()});
+    return consultarTexto("SELECT public.resumen_envios_correo($1, $2)", {n.c_str(), usuario.c_str()});
 }
 
-std::optional<std::string> guardarRecordatorios(int negocio, const std::string& usuario, bool activo, int minutos) {
+std::optional<std::string> guardarRecordatorios(int negocio, const std::string& usuario, bool activo, int minutos, const std::string& asunto, const std::string& cuerpo) {
     const auto n = std::to_string(-negocio);
     const auto m = std::to_string(minutos);
-    return consultarTexto("SELECT public.guardar_recordatorios($1, $2, $3, $4)",
-        {n.c_str(), usuario.c_str(), activo ? "true" : "false", m.c_str()});
+    return consultarTexto("SELECT public.guardar_plantilla_recordatorios($1, $2, $3, $4, $5, $6)",
+        {n.c_str(), usuario.c_str(), activo ? "true" : "false", m.c_str(),
+         asunto.empty() ? nullptr : asunto.c_str(), cuerpo.empty() ? nullptr : cuerpo.c_str()});
 }
 
 bool procesarRecordatorio(const Notificador& notificador) {
@@ -502,7 +496,7 @@ bool procesarRecordatorio(const Notificador& notificador) {
         && *PQgetvalue(marcado.get(), 0, 0) == 't' && comandoOk(conexion, "COMMIT");
 }
 
-bool procesarWhatsApp(const NotificadorWhatsApp& notificador) {
+bool procesarCorreo(const NotificadorCorreo& notificador) {
     auto conexion = conectar();
     if (!conexion)
         return false;
@@ -510,17 +504,18 @@ bool procesarWhatsApp(const NotificadorWhatsApp& notificador) {
     if (!iniciarTransaccionHorario(conexion, local.c_str()))
         return false;
     const char* parametros[] = {local.c_str(), notificador.destinatario().c_str()};
-    const Resultado aviso(PQexecParams(conexion.get(), "SELECT * FROM public.reservar_envio_whatsapp($1, $2)",
+    const Resultado aviso(PQexecParams(conexion.get(), "SELECT * FROM public.reservar_envio_correo($1, $2)",
         2, nullptr, parametros, nullptr, nullptr, 0), PQclear);
     if (!aviso || PQresultStatus(aviso.get()) != PGRES_TUPLES_OK || PQntuples(aviso.get()) != 1
         || !comandoOk(conexion, "COMMIT"))
         return false;
 
-    const auto envio = notificador.enviar(PQgetvalue(aviso.get(), 0, 1),
-        PQgetvalue(aviso.get(), 0, 2), PQgetvalue(aviso.get(), 0, 3));
+    const auto envio = notificador.enviar(PQgetvalue(aviso.get(), 0, 1), PQgetvalue(aviso.get(), 0, 2),
+        PQgetvalue(aviso.get(), 0, 3), PQgetvalue(aviso.get(), 0, 4), PQgetvalue(aviso.get(), 0, 5),
+        PQgetvalue(aviso.get(), 0, 6), PQgetvalue(aviso.get(), 0, 7));
     const char* datos[] = {PQgetvalue(aviso.get(), 0, 0), envio.estado, envio.id.empty() ? nullptr : envio.id.c_str()};
     const Resultado guardado(PQexecParams(conexion.get(),
-        "SELECT public.finalizar_envio_whatsapp($1, $2, $3)", 3, nullptr, datos, nullptr, nullptr, 0), PQclear);
+        "SELECT public.finalizar_envio_correo($1, $2, $3)", 3, nullptr, datos, nullptr, nullptr, 0), PQclear);
     return guardado && PQresultStatus(guardado.get()) == PGRES_TUPLES_OK && PQntuples(guardado.get()) == 1
         && *PQgetvalue(guardado.get(), 0, 0) == 't';
 }

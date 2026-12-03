@@ -9,26 +9,6 @@
   const estado = document.querySelector('#estado-cuenta');
   const registro = document.querySelector('#registro');
   const login = document.querySelector('#login');
-  const paisCelular = document.querySelector('#pais-celular');
-  const numeroCelular = document.querySelector('#numero-celular');
-  const ayudaCelular = document.querySelector('#ayuda-celular');
-
-  function actualizarFormatoCelular() {
-    const argentina = paisCelular.value === 'AR';
-    const prefijo = paisCelular.selectedOptions[0].dataset.prefijo ?? '';
-    numeroCelular.autocomplete = prefijo ? 'tel-national' : 'tel';
-    numeroCelular.maxLength = argentina ? 10 : 16;
-    numeroCelular.pattern = argentina ? '[1-9][0-9]{9}'
-      : prefijo ? `[1-9][0-9]{${8 - prefijo.length},${15 - prefijo.length}}`
-        : '[+][1-9][0-9]{7,14}';
-    numeroCelular.placeholder = argentina ? '11XXXXXXXX' : '';
-    ayudaCelular.textContent = argentina ? 'Ingresá los 10 dígitos con código de área, sin el 0 ni el 15.'
-      : prefijo ? 'Ingresá el número nacional con código de área, solo dígitos.'
-        : 'Ingresá +, código de país y número, todo junto.';
-  }
-
-  paisCelular.addEventListener('change', actualizarFormatoCelular);
-  actualizarFormatoCelular();
   const salir = document.querySelector('#salir');
   const personal = document.querySelector('#personal');
   const permisos = document.querySelector('#permisos-personal');
@@ -143,7 +123,7 @@
     sesionActiva.hidden = !sesion.autenticado;
     nombre.textContent = sesion.autenticado ? 'Sesión iniciada como ' + sesion.usuario.nombre : '';
     document.querySelector('#titulo-agenda').textContent = 'Mis turnos';
-    establecerAgenda(usuario, csrf, false, Boolean(sesion.usuario?.tiene_celular));
+    establecerAgenda(usuario, csrf);
     habilitarReserva(false, Boolean(usuario));
     navegacion.hidden = true;
     esProfesional = false;
@@ -268,12 +248,8 @@
     evento.preventDefault();
     ejecutar(async () => {
       const datos = Object.fromEntries(new FormData(registro));
-      if (numeroCelular.value) {
-        datos.celular = (paisCelular.selectedOptions[0].dataset.prefijo ?? '') + numeroCelular.value;
-      }
       await enviar('/api/registro', datos);
       registro.reset();
-      actualizarFormatoCelular();
       login.elements.email.value = datos.email;
       login.elements.clave.focus();
       estado.textContent = 'Cuenta creada. Ya podés iniciar sesión.';

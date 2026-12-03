@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Turnos</title>
-  <link rel="stylesheet" href="/styles.css?v=28">
-  <script src="/app.js?v=26" defer></script>
-  <script src="/configuracion.js?v=16" defer></script>
-  <script src="/cuentas.js?v=30" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=30">
+  <script src="/app.js?v=27" defer></script>
+  <script src="/configuracion.js?v=18" defer></script>
+  <script src="/cuentas.js?v=31" defer></script>
 </head>
 <body>
   <main>
@@ -33,27 +33,6 @@
           <h3>Creá una cuenta</h3>
           <label>Nombre <input name="nombre" autocomplete="name" maxlength="120" required></label>
           <label>Correo <input name="email" type="email" autocomplete="username" maxlength="254" required></label>
-          <div class="campos" id="campos-celular">
-            <label>País
-              <select id="pais-celular">
-                <option value="AR" data-prefijo="+549" selected>Argentina (+54)</option>
-                <option value="BO" data-prefijo="+591">Bolivia (+591)</option>
-                <option value="BR" data-prefijo="+55">Brasil (+55)</option>
-                <option value="CL" data-prefijo="+56">Chile (+56)</option>
-                <option value="ES" data-prefijo="+34">España (+34)</option>
-                <option value="US" data-prefijo="+1">Estados Unidos (+1)</option>
-                <option value="MX" data-prefijo="+52">México (+52)</option>
-                <option value="PY" data-prefijo="+595">Paraguay (+595)</option>
-                <option value="UY" data-prefijo="+598">Uruguay (+598)</option>
-                <option value="">Otro país</option>
-              </select>
-            </label>
-            <label>Celular (opcional)
-              <input id="numero-celular" type="tel" inputmode="tel" autocomplete="tel-national"
-                maxlength="10" pattern="[0-9]{10}" placeholder="11XXXXXXXX" aria-describedby="ayuda-celular">
-            </label>
-          </div>
-          <small id="ayuda-celular">Ingresá los 10 dígitos con código de área, sin el 0 ni el 15.</small>
           <label>Contraseña <input name="clave" type="password" autocomplete="new-password" minlength="6" maxlength="256" aria-describedby="ayuda-clave" required></label>
           <small id="ayuda-clave">Mínimo 6 caracteres.</small>
           <button>Registrarme</button>
@@ -159,13 +138,24 @@
     </section>
     <section id="vista-recordatorios" class="panel" hidden>
       <h2>Recordatorios</h2>
-      <p>Modo de prueba. Los avisos simulados se registran en este panel.</p>
+      <p>Los avisos se envían al correo de la cuenta si el cliente acepta al reservar. El panel muestra por separado las simulaciones y los correos aceptados por el proveedor.</p>
       <form id="configurar-recordatorios" hidden>
         <label class="opcion-horario"><input type="checkbox" id="recordatorios-activos"> Activar recordatorios de turnos</label>
         <label>Anticipación en minutos
           <input type="number" id="recordatorio-minutos" min="1" max="10080" value="1440" required>
         </label>
         <p>1440 minutos equivalen a 24 horas.</p>
+        <fieldset class="plantilla-correo">
+          <legend>Mensaje del recordatorio</legend>
+          <p>Usá <code>{local}</code>, <code>{fecha}</code> y <code>{hora}</code> para insertar los datos del turno.</p>
+          <label>Asunto <input type="text" id="correo-asunto" maxlength="120" required></label>
+          <label>Mensaje <textarea id="correo-cuerpo" rows="6" maxlength="2000" required></textarea></label>
+          <details>
+            <summary>Vista previa con un turno de ejemplo</summary>
+            <strong id="correo-vista-asunto"></strong>
+            <p id="correo-vista-cuerpo"></p>
+          </details>
+        </fieldset>
         <button type="submit">Guardar configuración</button>
         <button type="button" class="boton-secundario" id="actualizar-recordatorios">Actualizar conteos</button>
         <p id="conteos-recordatorios" aria-live="polite"></p>
@@ -189,9 +179,8 @@
           <p id="profesional-unico" hidden></p>
           <p id="duracion"></p>
           <label>Horario <select id="horario" aria-describedby="ayuda-reserva" required></select></label>
-          <label id="opcion-recordatorio" class="opcion-horario" hidden><input type="checkbox" id="acepta-recordatorio"> Acepto recibir un recordatorio de este turno (modo de prueba)</label>
-          <label id="opcion-whatsapp" class="opcion-horario" hidden><input type="checkbox" id="acepta-whatsapp">
-            Acepto recibir un recordatorio de este turno por WhatsApp cuando el envío esté disponible
+          <label id="opcion-recordatorio" class="opcion-horario" hidden>
+            <input type="checkbox" id="acepta-recordatorio"> Quiero recibir un recordatorio en el correo de mi cuenta
           </label>
           <button id="confirmar-reserva" type="submit" aria-describedby="ayuda-reserva" disabled>Confirmar reserva</button>
           <p id="ayuda-reserva" role="status">Elegí un horario disponible para activar el botón.</p>

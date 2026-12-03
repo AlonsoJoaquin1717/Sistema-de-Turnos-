@@ -59,7 +59,7 @@ $pgBin = "$env:ProgramFiles\PostgreSQL\18\bin"
 
 Primero ingresá la contraseña de `postgres`. Después elegí y repetí una contraseña distinta para `turnos_app`. El script asigna los permisos necesarios para verificar el esquema. Si volvés a ejecutarlo, cambia la contraseña de la cuenta de desarrollo.
 
-Aplicá las migraciones pendientes en orden como `postgres`. Si ya podés registrar un celular, aplicá solo la 018 para preparar WhatsApp. La 007 pertenece al flujo anterior por enlace y es opcional:
+Aplicá las migraciones pendientes en orden como `postgres`. Si ya aplicaste la 019 y probaste el correo, aplicá solo la 020 para editar el mensaje. Las migraciones 017 y 018 corresponden a una integración anterior y se pueden omitir en una instalación nueva. La 007 pertenece al flujo anterior por enlace y es opcional:
 
 ```powershell
 & "$pgBin\psql.exe" -h 127.0.0.1 -U postgres -d turnos_dev -v ON_ERROR_STOP=1 -f .\db\migrations\002_permisos_cuentas.sql
@@ -77,8 +77,9 @@ Aplicá las migraciones pendientes en orden como `postgres`. Si ya podés regist
 & "$pgBin\psql.exe" -h 127.0.0.1 -U postgres -d turnos_dev -v ON_ERROR_STOP=1 -f .\db\migrations\014_reprogramacion.sql
 & "$pgBin\psql.exe" -h 127.0.0.1 -U postgres -d turnos_dev -v ON_ERROR_STOP=1 -f .\db\migrations\015_baja_profesionales.sql
 & "$pgBin\psql.exe" -h 127.0.0.1 -U postgres -d turnos_dev -v ON_ERROR_STOP=1 -f .\db\migrations\016_recordatorios_simulados.sql
-& "$pgBin\psql.exe" -h 127.0.0.1 -U postgres -d turnos_dev -v ON_ERROR_STOP=1 -f .\db\migrations\017_celular_y_consentimiento_whatsapp.sql
-& "$pgBin\psql.exe" -h 127.0.0.1 -U postgres -d turnos_dev -v ON_ERROR_STOP=1 -f .\db\migrations\018_envios_whatsapp.sql
+& "$pgBin\psql.exe" -h 127.0.0.1 -U postgres -d turnos_dev -v ON_ERROR_STOP=1 -f .\db\migrations\019_recordatorios_correo.sql
+& "$pgBin\psql.exe" -h 127.0.0.1 -U postgres -d turnos_dev -v ON_ERROR_STOP=1 -f .\db\migrations\020_plantilla_correo.sql
+
 ```
 
 La compilación con PostgreSQL y cuentas queda en `build/server-cuentas`. Si ya tenés vcpkg en `build/vcpkg-local` y compilaste la demo en `build/server-local`, podés reutilizar las dependencias:
@@ -121,36 +122,38 @@ Abrí [la versión con cuentas](http://127.0.0.1:8081/). Podés crear una cuenta
 
 ## Probar los recordatorios simulados
 
-Con la migración 016 aplicada y el servidor actualizado en marcha:
+Con las migraciones 019 y 020 aplicadas y el servidor actualizado en marcha, usá el bloque de arranque habitual para la simulación:
 
 1. Entrá como encargado a **Configuración del local → Recordatorios**. Activá los recordatorios, elegí la anticipación y guardá.
-2. Entrá como cliente y reservá marcando **Acepto recibir un recordatorio de este turno**.
+2. Entrá como cliente y reservá marcando **Quiero recibir un recordatorio en el correo de mi cuenta**.
 3. Volvé al panel del encargado y elegí **Actualizar conteos**. Si el turno todavía está dentro del plazo previo al aviso, aparecerá como pendiente. Una vez alcanzada la hora del aviso, el proceso en segundo plano lo registrará como simulado. Para verlo enseguida, elegí una anticipación mayor que el tiempo que falta hasta un turno futuro.
 4. Si cancelás el turno antes del aviso, se retira de la cola. Si lo reprogramás, el aviso pendiente se ajusta a la nueva fecha y hora.
 
-La simulación guarda el resultado en PostgreSQL. Con la migración 017, al registrarte podés elegir el país y agregar un celular. Para Argentina, ingresá los 10 dígitos con código de área, sin el `0` ni el `15`. El formulario agrega `+549`. Si elegís **Otro país**, ingresá el número completo con su prefijo internacional. Las cuentas anteriores pueden seguir reservando. Si tu cuenta tiene celular y el local activó los recordatorios, al reservar aparece una casilla aparte para consentir avisos por WhatsApp. El sistema registra ese consentimiento por turno. El envío por WhatsApp se habilita explícitamente en modo de prueba.
+La simulación guarda el resultado en PostgreSQL. La migración 019 conserva las cuentas y los turnos existentes. El envío real requiere consentimiento explícito al reservar y usa el correo de la cuenta.
 
-## Preparar una prueba con WhatsApp Cloud API
+## Editar el mensaje del recordatorio
 
-La simulación funciona con el bloque de arranque habitual. La prueba con Meta requiere la migración 018, un número emisor de prueba, un destinatario habilitado en Meta y una plantilla de utilidad aprobada con tres parámetros de texto en el cuerpo. El orden es nombre del local, fecha (`DD/MM/AAAA`) y hora local (`HH:MM`). Un ejemplo de cuerpo para solicitar aprobación es «Recordatorio de {{1}}. Tu turno es el {{2}} a las {{3}}».
+El encargado puede editar el asunto y el mensaje desde **Configuración del local → Recordatorios**. El formulario trae un borrador y una vista previa con un turno de ejemplo. Escribí `{local}`, `{fecha}` y `{hora}` donde quieras insertar esos datos. Los cambios se guardan por local y se aplican a los próximos intentos de envío.
 
-Una vez autorizada la prueba, configurá estas variables en la misma terminal donde arrancás el servidor. Usá el ID positivo que identifica al local en su URL (el local inicial tiene ID 1), la versión de Graph API indicada por Meta y el código de idioma exacto de tu plantilla aprobada.
+## Configurar el envío por correo
+
+El adaptador usa [Resend](https://resend.com/docs/api-reference/emails/send-email). Para una primera prueba, usá tu propio correo como destinatario y un remitente habilitado en tu cuenta de Resend. Para enviar a clientes, configurá un remitente de un dominio verificado. El proveedor elegido no requiere dependencias adicionales en el proyecto.
+
+Aplicá las migraciones 019 y 020 que te falten y recompilá. Antes de pegar el bloque de arranque habitual, configurá estas variables en la misma terminal:
 
 ```powershell
-$env:TURNOS_WHATSAPP_PRUEBA = '1'
-$env:TURNOS_WA_LOCAL = Read-Host 'ID del local de prueba'
-$env:TURNOS_WA_DESTINATARIO = Read-Host 'Tu número habilitado en Meta en formato internacional'
-$env:TURNOS_WA_VERSION = Read-Host 'Versión de Graph API, incluido el prefijo v'
-$env:TURNOS_WA_NUMERO_ID = Read-Host 'ID del número emisor en Meta'
-$env:TURNOS_WA_PLANTILLA = Read-Host 'Nombre de la plantilla aprobada'
-$env:TURNOS_WA_IDIOMA = Read-Host 'Código de idioma de la plantilla'
-$tokenWa = Read-Host 'Token de Meta' -AsSecureString
-$env:TURNOS_WA_TOKEN = [System.Net.NetworkCredential]::new('', $tokenWa).Password
+$env:TURNOS_CORREO_LOCAL = Read-Host 'ID del local (1 para el local inicial)'
+$env:TURNOS_CORREO_REMITENTE = Read-Host 'Dirección remitente habilitada en Resend'
+$env:TURNOS_CORREO_DESTINATARIO_PRUEBA = Read-Host 'Tu correo para limitar la prueba'
+if ([string]::IsNullOrWhiteSpace($env:TURNOS_CORREO_DESTINATARIO_PRUEBA)) { throw 'Ingresá tu correo para esta prueba.' }
+$claveCorreo = Read-Host 'Clave de API de Resend' -AsSecureString
+$env:TURNOS_CORREO_TOKEN = [System.Net.NetworkCredential]::new('', $claveCorreo).Password
+$env:TURNOS_CORREO_ACTIVO = '1'
 ```
 
-Luego usá el bloque de arranque habitual. El proceso busca únicamente turnos futuros del local y número configurados, con consentimiento y aviso vencido. Eso incluye reservas de prueba existentes que cumplan esas condiciones. Activá el modo con tu cuenta de prueba y un destinatario propio autorizado. Al detener el servidor, cerrá esa terminal para limpiar las variables de prueba.
+Entrá al local configurado, activá recordatorios y reservá con una cuenta que use ese mismo correo. Marcá la casilla de consentimiento y elegí un turno dentro de la ventana de anticipación. El panel del encargado muestra los correos aceptados por el proveedor y los intentos para revisar. La aceptación del proveedor y la entrega en la bandeja de entrada son eventos distintos. Cerrá la terminal al terminar para limpiar las variables.
 
-PostgreSQL reserva un único intento por turno y horario antes de llamar a Meta. Reprogramar o cancelar antes de esa reserva actualiza o excluye el candidato. Una vez iniciado el envío, Meta puede aceptarlo aunque luego se cancele el turno. Si el resultado es incierto o el proceso se interrumpe, el sistema conserva el intento para revisión manual y evita reenviarlo automáticamente. El estado `aceptado` significa que Meta devolvió un ID de mensaje. La confirmación de entrega por webhook queda pendiente.
+El destinatario de prueba funciona como filtro. Al dejarlo vacío, el envío real alcanza a los clientes del local configurado que acepten recordatorios. Dejá la activación deshabilitada para usar solo la simulación. Se registra un intento por turno y horario. Si el resultado es incierto, se conserva para revisión y se evita un reenvío automático. Antes de tomar un aviso, se comprueba que el turno siga activo y que su horario sea el actual.
 
 ## Habilitar profesionales en el local de prueba
 

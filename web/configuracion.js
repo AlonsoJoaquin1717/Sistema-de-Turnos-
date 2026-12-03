@@ -245,6 +245,18 @@ async function cargarCatalogoAdmin(revision) {
 const formularioRecordatorios = document.querySelector('#configurar-recordatorios');
 const activarRecordatorios = document.querySelector('#recordatorios-activos');
 const minutosRecordatorio = document.querySelector('#recordatorio-minutos');
+const asuntoCorreo = document.querySelector('#correo-asunto');
+const cuerpoCorreo = document.querySelector('#correo-cuerpo');
+
+function actualizarVistaCorreo() {
+  const valores = {local: document.querySelector('#negocio').textContent, fecha: '15/01/2027', hora: '15:30'};
+  const completar = texto => texto.replace(/\{(local|fecha|hora)\}/g, (_, clave) => valores[clave]);
+  document.querySelector('#correo-vista-asunto').textContent = completar(asuntoCorreo.value);
+  document.querySelector('#correo-vista-cuerpo').textContent = completar(cuerpoCorreo.value);
+}
+
+asuntoCorreo.addEventListener('input', actualizarVistaCorreo);
+cuerpoCorreo.addEventListener('input', actualizarVistaCorreo);
 const conteosRecordatorios = document.querySelector('#conteos-recordatorios');
 const estadoRecordatorios = document.querySelector('#estado-recordatorios');
 
@@ -253,9 +265,13 @@ async function cargarRecordatorios(revision, cargarCampos = true) {
   if (revision !== revisionConfiguracion) return;
   if (cargarCampos) {
     activarRecordatorios.checked = datos.activo;
+    asuntoCorreo.value = datos.asunto;
+    cuerpoCorreo.value = datos.cuerpo;
+    actualizarVistaCorreo();
     minutosRecordatorio.value = datos.minutos;
   }
-  conteosRecordatorios.textContent = 'Pendientes: ' + datos.pendientes + ' · Simulados: ' + datos.simulados;
+  conteosRecordatorios.textContent = 'Simulación pendiente: ' + datos.pendientes + ' · Simulados: ' + datos.simulados
+    + ' · Correos aceptados: ' + datos.correos_aceptados + ' · Por revisar: ' + datos.correos_para_revisar;
   formularioRecordatorios.hidden = false;
 }
 
@@ -267,7 +283,8 @@ formularioRecordatorios.addEventListener('submit', async evento => {
   estadoRecordatorios.textContent = '';
   try {
     await enviarConfig('/api/recordatorios', {
-      activo: activarRecordatorios.checked, minutos: Number(minutosRecordatorio.value)
+      activo: activarRecordatorios.checked, minutos: Number(minutosRecordatorio.value),
+      asunto: asuntoCorreo.value, cuerpo: cuerpoCorreo.value
     });
     if (revision !== revisionConfiguracion) return;
     actualizarCatalogo();

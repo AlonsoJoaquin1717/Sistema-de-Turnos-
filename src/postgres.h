@@ -9,29 +9,28 @@ namespace turnos {
 
 bool verificarPostgres();
 class Notificador;
-class NotificadorWhatsApp;
+class NotificadorCorreo;
 bool procesarRecordatorio(const Notificador& notificador);
-bool procesarWhatsApp(const NotificadorWhatsApp& notificador);
+bool procesarCorreo(const NotificadorCorreo& notificador);
 std::optional<std::string> consultarRecordatorios(int negocio, const std::string& usuario);
-std::optional<std::string> guardarRecordatorios(int negocio, const std::string& usuario, bool activo, int minutos);
+std::optional<std::string> guardarRecordatorios(int negocio, const std::string& usuario, bool activo, int minutos, const std::string& asunto, const std::string& cuerpo);
 
 enum class EstadoCuenta { ok, duplicada, credencialesInvalidas, error };
 
 struct Cuenta {
     std::string id;
     std::string nombre;
-    bool tieneCelular = false;
 };
 
 EstadoCuenta registrarCuenta(int negocio, const std::string& email, const std::string& nombre,
-    const std::string& hash, const std::string& celular);
+    const std::string& hash);
 EstadoCuenta autenticarCuenta(int negocio, const std::string& email, const std::string& clave, Cuenta& cuenta);
 bool cuentaEnLocal(int negocio, const std::string& usuario);
 
 std::optional<std::vector<Turno>> consultarReservas(int negocio, const std::string& cliente = {});
 std::optional<std::vector<Turno>> consultarAgendaProfesional(int negocio, const std::string& usuario);
 std::optional<std::vector<Turno>> consultarAgendaGeneral(int negocio, const std::string& fecha);
-ResultadoReserva guardarReserva(Turno turno, const std::string& cliente, const std::string& fecha, bool aceptaRecordatorio, bool aceptaWhatsApp);
+ResultadoReserva guardarReserva(Turno turno, const std::string& cliente, const std::string& fecha, bool aceptaRecordatorio, bool aceptaCorreo);
 std::optional<std::vector<Intervalo>> consultarHorarios(int negocio, int profesional, int servicio,
     const std::string& fecha, const std::string& cliente, std::int64_t ignorarTurno = 0);
 std::optional<std::vector<Intervalo>> horariosReprogramacion(int negocio, const std::string& cliente,

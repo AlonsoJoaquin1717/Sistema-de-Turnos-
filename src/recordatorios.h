@@ -24,18 +24,18 @@ public:
     bool enviar(const AvisoRecordatorio&) const override { return true; }
 };
 
-class NotificadorWhatsApp;
+class NotificadorCorreo;
 
 class ProcesadorRecordatorios {
 public:
-    explicit ProcesadorRecordatorios(std::unique_ptr<NotificadorWhatsApp> whatsapp);
+    explicit ProcesadorRecordatorios(std::unique_ptr<NotificadorCorreo> correo);
     ~ProcesadorRecordatorios();
 
 private:
     void ejecutar();
 
     NotificadorSimulado notificador_;
-    std::unique_ptr<NotificadorWhatsApp> whatsapp_;
+    std::unique_ptr<NotificadorCorreo> correo_;
     std::mutex mutex_;
     std::condition_variable cambio_;
     bool detener_ = false;

@@ -54,14 +54,7 @@ const localActivo = new URLSearchParams(location.search).get('local') ?? '1';
 const aceptaRecordatorio = document.querySelector('#acepta-recordatorio');
 const opcionRecordatorio = document.querySelector('#opcion-recordatorio');
 
-const aceptaWhatsApp = document.querySelector('#acepta-whatsapp');
-const opcionWhatsApp = document.querySelector('#opcion-whatsapp');
-let cuentaTieneCelular = false;
-
-function establecerAgenda(cliente = null, csrf = '', demo = false, tieneCelular = false) {
-  cuentaTieneCelular = tieneCelular;
-  aceptaWhatsApp.checked = false;
-  opcionWhatsApp.hidden = true;
+function establecerAgenda(cliente = null, csrf = '', demo = false) {
   aceptaRecordatorio.checked = false;
   opcionRecordatorio.hidden = true;
   if (dialogoReprogramar.open) dialogoReprogramar.close();
@@ -568,14 +561,12 @@ form.addEventListener('submit', async evento => {
         servicio: Number(servicio.value),
         inicio: Number(horario.value),
         fecha: fecha.value,
-        acepta_recordatorio: !opcionRecordatorio.hidden && aceptaRecordatorio.checked,
-        acepta_whatsapp: !opcionWhatsApp.hidden && aceptaWhatsApp.checked
+        acepta_email: !opcionRecordatorio.hidden && aceptaRecordatorio.checked
       })
     });
     if (csrf === csrfReserva) {
       seleccionHorario = null;
       aceptaRecordatorio.checked = false;
-      aceptaWhatsApp.checked = false;
       estado.textContent = 'Reserva confirmada para ' + rango(turno) + '.';
     }
   } catch (error) {
@@ -603,8 +594,6 @@ async function actualizarCatalogo() {
     catalogo = datos;
     opcionRecordatorio.hidden = !datos.recordatorios_activos;
     if (opcionRecordatorio.hidden) aceptaRecordatorio.checked = false;
-    opcionWhatsApp.hidden = !datos.recordatorios_activos || !cuentaTieneCelular;
-    if (opcionWhatsApp.hidden) aceptaWhatsApp.checked = false;
     campoFecha.hidden = !catalogo.hoy;
     fecha.required = Boolean(catalogo.hoy);
     if (catalogo.hoy) {

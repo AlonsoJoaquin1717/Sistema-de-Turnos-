@@ -17,7 +17,7 @@
 #include "configuracion.h"
 #include "postgres.h"
 #include "recordatorios.h"
-#include "whatsapp.h"
+#include "correo.h"
 #endif
 
 namespace {
@@ -458,9 +458,9 @@ void registrarRutas(turnos::Agenda& agenda, bool postgresVerificado, const std::
             const auto& dia = (*json)["fecha"];
             const auto& datosReserva = *json;
             const auto& consentimiento = datosReserva["acepta_recordatorio"];
-            const auto& whatsapp = datosReserva["acepta_whatsapp"];
+            const auto& correo = datosReserva["acepta_email"];
             if ((datosReserva.isMember("acepta_recordatorio") && !consentimiento.isBool())
-                || (datosReserva.isMember("acepta_whatsapp") && !whatsapp.isBool())) {
+                || (datosReserva.isMember("acepta_email") && !correo.isBool())) {
                 responder(error(k400BadRequest, "El consentimiento debe ser verdadero o falso."));
                 return;
             }
@@ -470,8 +470,8 @@ void registrarRutas(turnos::Agenda& agenda, bool postgresVerificado, const std::
                 return;
             }
             resultado = turnos::guardarReserva({0, negocio, profesional, servicio, {inicio, 0}},
-                cliente, dia.asString(), consentimiento.isBool() && consentimiento.asBool(),
-                whatsapp.isBool() && whatsapp.asBool());
+                cliente, dia.asString(), (consentimiento.isBool() && consentimiento.asBool()) || (correo.isBool() && correo.asBool()),
+                correo.isBool() && correo.asBool());
         } else
 #endif
             resultado = agenda.reservar(profesional, servicio, inicio);
@@ -479,9 +479,6 @@ void registrarRutas(turnos::Agenda& agenda, bool postgresVerificado, const std::
             case turnos::EstadoReserva::noEncontrada:
                 responder(error(k404NotFound, "No se encontró el turno."));
                 return;
-            case turnos::EstadoReserva::sinCelular:
-                responder(error(k400BadRequest, "Necesitás un celular registrado para aceptar avisos por WhatsApp."));
-                break;
             case turnos::EstadoReserva::sinPermiso:
                 responder(error(k403Forbidden, "No podés reservar un turno con vos mismo."));
                 return;
@@ -506,7 +503,11 @@ void registrarRutas(turnos::Agenda& agenda, bool postgresVerificado, const std::
 }
 }
 
-int main() {
+int main(int argc, char* argv[]) {
+#ifdef TURNOS_WITH_POSTGRES
+    if (argc == 2 && std::string_view(argv[1]) == "--diagnostico-correo")
+        return turnos::diagnosticarCorreo();
+#endif
     unsigned puerto = 8080;
     if (const char* configurado = std::getenv("TURNOS_PORT")) {
         const std::string_view valor(configurado);
@@ -535,7 +536,7 @@ int main() {
         autorizarCuenta = turnos::registrarRutasCuentas(origenDemo);
         turnos::registrarRutasConfiguracion(autorizarCuenta, origenDemo);
         try {
-            procesador = std::make_unique<turnos::ProcesadorRecordatorios>(turnos::configurarWhatsApp());
+            procesador = std::make_unique<turnos::ProcesadorRecordatorios>(turnos::configurarCorreo());
         } catch (const std::invalid_argument& error) {
             std::cerr << error.what() << '\n';
             return 1;

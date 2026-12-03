@@ -41,7 +41,7 @@ struct Turno {
     bool reprogramable = false;
 };
 
-enum class EstadoReserva { confirmada, invalida, noDisponible, clienteOcupado, sinCelular, sinPermiso, noEncontrada, error };
+enum class EstadoReserva { confirmada, invalida, noDisponible, clienteOcupado, sinPermiso, noEncontrada, error };
 
 struct ResultadoReserva {
     EstadoReserva estado;
